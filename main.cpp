@@ -84,7 +84,7 @@ int main() {
                 debounce_ms++;
             } else if (!button_latched) {
                 button_latched = true;
-                duty_index = static_cast<std::uint8_t>((duty_index + 1U) % std::size_t(DUTY_LEVELS));
+                duty_index = static_cast<std::uint8_t>((duty_index + 1U) % std::size(DUTY_LEVELS));
                 PWMTimer::set_duty(DUTY_LEVELS[duty_index]);
             }
         } else {
