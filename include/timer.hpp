@@ -107,11 +107,11 @@ struct GeneralTimer : BasicTimer<std::uint32_t base_address> {
     using CCR1  = Register<base_address + 0x34U>;
 
     /// Output compare 1 mode: PWM mode 1 (`0b110` in `OC1M`)
-    constexpr std::uint32_t CCMR1_OC1M_PWM1     = 0b110U << 4U;
+    static constexpr std::uint32_t CCMR1_OC1M_PWM1     = 0b110U << 4U;
     /// Output compare 1 preload enable (`TIMx_CCMR1::OC1PE`)
-    constexpr std::uint32_t CCMR1_OC1PE         = 1U << 3U;
+    static constexpr std::uint32_t CCMR1_OC1PE         = 1U << 3U;
     /// Capture/compare 1 output enable (`TIMx_CCER::CC1E`)
-    constexpr std::uint32_t CCER_CC1E           = 1U << 0U;
+    static constexpr std::uint32_t CCER_CC1E           = 1U << 0U;
 
     /**
      * @brief Configures channel 1 for PWM Mode 1 output and starts the counter.
