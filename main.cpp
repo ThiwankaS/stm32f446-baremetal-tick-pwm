@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <iterator>
 #include "clock.hpp"
 #include "gpio.hpp"
 #include "memory_map.hpp"
@@ -7,14 +8,6 @@
 namespace {
     using RCC_AHB1ENR   = Register<stm32f446::regs::RCC_AHB1ENR_ADDRESS>;
     using RCC_APB1ENR   = Register<stm32f446::regs::RCC_APB1ENR_ADDRESS>;
-
-    using GPIOA_AFRL    = Register<stm32f446::regs::GPIOA_AFRL_ADDRESS>;
-    using GPIOA_BSRR    = Register<stm32f446::regs::GPIOA_BSRR_ADDRESS>;
-    using GPIOA_MODER   = Register<stm32f446::regs::GPIOA_MODER_ADDRESS>;
-
-    using GPIOC_PUPDR   = Register<stm32f446::regs::GPIOC_PUPDR_ADDRESS>;
-    using GPIOC_MODER   = Register<stm32f446::regs::GPIOC_MODER_ADDRESS>;
-    using GPIOC_IDR     = Register<stm32f446::regs::GPIOC_IDR_ADDRESS>;
 
     using TIM6_CR1      = Register<stm32f446::regs::TIM6_CR1>;
     using TIM6_SR       = Register<stm32f446::regs::TIM6_SR>;
@@ -30,7 +23,7 @@ namespace {
     using TIM3_PSC      = Register<stm32f446::regs::TIM3_PSC>;
     using TIM3_ARR      = Register<stm32f446::regs::TIM3_ARR>;
 
-    constexpr std::uint8_t LED_PIN1 =    5U;    // PA5 (LD2
+    constexpr std::uint8_t LED_PIN1 =    5U;    // PA5 (LD2)
     constexpr std::uint8_t LED_PIN2 =    6U;    // PA6 (External LED, TIM3_CH1)
     constexpr std::uint8_t USR_BTN1 =   13U;    // PC13 (B1, active-low)
 
@@ -38,17 +31,6 @@ namespace {
 
     constexpr std::uint32_t GPIO_PORT_A             = 1U << 0U;
     constexpr std::uint32_t GPIO_PORT_C             = 1U << 2U;
-
-    constexpr std::uint32_t PIN_PA5_OUTPUT_CLR      = 0b11U << (2U *  LED_PIN1);
-    constexpr std::uint32_t PIN_PA5_OUTPUT_SET      = 0b01U << (2U *  LED_PIN1);
-    constexpr std::uint32_t PIN_PA6_ALT_CLR         = 0b11U << (2U *  LED_PIN2);
-    constexpr std::uint32_t PIN_PA6_ALT_SET         = 0b10U << (2U *  LED_PIN2);
-    constexpr std::uint32_t PIN_PC13_INPUT_CLR      = 0b11U << (2U * USR_BTN1);
-    constexpr std::uint32_t PIN_PC13_INPUT_SET      = 0b00U << (2U * USR_BTN1);
-    constexpr std::uint32_t PIN_PC13_PUPDR_CLR      = 0b11U << (2U * USR_BTN1);
-    constexpr std::uint32_t PIN_PC13_PUPDR_SET      = 0b00U << (2U * USR_BTN1);
-    constexpr std::uint32_t PIN_PA6_AFR_LOW_AF2_CLR = 0b1111U << (4U * LED_PIN2);
-    constexpr std::uint32_t PIN_PA6_AFR_LOW_AF2_SET = 0b0010U << (4U * LED_PIN2);
 
     constexpr std::uint32_t TIM6_APB1ENR_EN         = 1U << 4U;
     constexpr std::uint32_t TIM3_APB1ENR_EN         = 1U << 1U;
@@ -63,7 +45,6 @@ namespace {
     
     constexpr std::uint32_t PSC_DIV                 = 89U;
     constexpr std::uint32_t ARR_COUNT               = 999U;
-    constexpr std::uint32_t USER_BTTN_PRESSED       = 1U << USR_BTN1;
 } // namespace
 
 static void tim6_init() noexcept {
@@ -109,14 +90,16 @@ int main() {
     static_cast<void>(RCC_AHB1ENR::read()); // Dummy read for clock synchronizing
 
     // Configure PA5 as output, PA6 as AF2 (TIM3_CH1), PC13 as input (no internal pull)
-    GPIOA_MODER::bit_modify(PIN_PA5_OUTPUT_CLR, PIN_PA5_OUTPUT_SET);
-    GPIOA_AFRL::bit_modify(PIN_PA6_AFR_LOW_AF2_CLR, PIN_PA6_AFR_LOW_AF2_SET);
-    GPIOA_MODER::bit_modify(PIN_PA6_ALT_CLR, PIN_PA6_ALT_SET);
+    using pin_led1 = GPIO_Pin<stm32f446::regs::GPIOA_BASE_ADDRESS, LED_PIN1>;
+    using pin_led2 = GPIO_Pin<stm32f446::regs::GPIOA_BASE_ADDRESS, LED_PIN2>;
+    using btn_user = GPIO_Pin<stm32f446::regs::GPIOC_BASE_ADDRESS, USR_BTN1>;
 
-    GPIOC_MODER::bit_modify(PIN_PC13_INPUT_CLR, PIN_PC13_INPUT_SET);
-    GPIOC_PUPDR::bit_modify(PIN_PC13_PUPDR_CLR, PIN_PC13_PUPDR_SET);
+    pin_led1::set_output();
+    pin_led2::set_AFR_function(2U);
+    btn_user::set_no_pull();
+    btn_user::set_input();
     
-
+    
     // Initialize TIM6 for 1 ms tick (90 MHz -> PSC = 89, ARR = 999)
     tim6_init();
 
@@ -137,17 +120,17 @@ int main() {
         if(++ms_ticks >= 500U) {
             ms_ticks = 0U;
             led1_on = !led1_on;
-            GPIOA_BSRR::write(led1_on ? (1U << LED_PIN1) : (1U << (LED_PIN1 + 16U)));
+            pin_led1::write(led1_on);
         }
 
         // Poll & debounce PC13 (B1) -> cycle TIM3_CCR1 between 100, 500, 900
-        const bool pressed = !GPIOC_IDR::bit_is_set(USER_BTTN_PRESSED);
+        const bool pressed = !btn_user::read();
         if(pressed) {
             if(debounce_ms < 20U) {
                 debounce_ms++;
             } else if (!button_latched) {
                 button_latched = true;
-                duty_index = static_cast<std::uint8_t>((duty_index + 1U) % 3U);
+                duty_index = static_cast<std::uint8_t>((duty_index + 1U) % std::size(DUTY_LEVELS));
                 TIM3_CCR1::write(DUTY_LEVELS[duty_index]);
             }
         } else {
