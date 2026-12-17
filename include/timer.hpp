@@ -97,7 +97,7 @@ struct BasicTimer {
  *       pin must be configured to the timer's Alternate Function before use.
  */
 template <std::uint32_t base_address>
-struct GeneralTimer : BasicTimer<std::uint32_t base_address> {
+struct GeneralTimer : BasicTimer<base_address> {
 
     /// Capture/compare mode register 1 (`TIMx_CCMR1`)
     using CCMR1 = Register<base_address + 0x18U>;
